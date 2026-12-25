@@ -6,6 +6,7 @@ import subprocess
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 HERE = Path(__file__).resolve().parent
 STATE = HERE / "last.json"
@@ -13,10 +14,19 @@ SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
 
 
 def show(kind, title, body, minutes):
-    head = {"report": "📝🌈 ĐIỀN BÁO CÁO!", "last": f"🚨📝 CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!"}[kind]
-    icon = HERE / ("deadline.svg" if kind == "last" else "report.svg")
-    subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày", "-i", str(icon),
+    head = f"CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!" if kind == "last" else "ĐIỀN BÁO CÁO!"
+    # Bong bóng luôn nổi trên cùng; cửa sổ chữ lớn tự đóng khi tới giờ chốt.
+    subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày", "-i", "dialog-warning",
                     head, f"{title}\n{body}"], check=True)
+    if shutil.which("zenity"):
+        text = (f'<span size="32pt" weight="bold">{escape(head)}</span>\n\n'
+                f'<span size="20pt" weight="bold">{escape(title)}</span>\n\n'
+                f'<span size="16pt">{escape(body)}</span>')
+        # Chạy tách rời để cửa sổ chưa bấm tắt không chặn lần nhắc sau.
+        subprocess.Popen(["zenity", "--warning", "--title=Báo cáo hằng ngày", "--width=800", "--height=400",
+                          "--icon=dialog-warning", "--ok-label=Đã biết", f"--timeout={minutes * 60}",
+                          f"--text={text}"],
+                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     sound = SOUNDS / ("alarm-clock-elapsed.oga" if kind == "last" else "complete.oga")
     player = shutil.which("pw-play") or shutil.which("paplay")
     if player and sound.exists():
@@ -35,10 +45,10 @@ def alarms(cfg, day):
     for r in cfg["reports"]:
         at = lambda k: datetime.combine(day, datetime.strptime(r[k], "%H:%M").time())
         start, end = at("remind"), at("deadline")
-        info = f'✍️ {r["fields"]}' + (f'\n🔗 {cfg["url"]}' if cfg.get("url") else "")
-        out.append((start, end, "report", r["title"], f'⏳ Chốt {end:%H:%M}, điền tab {cfg["sheet"]}\n{info}'))
+        info = f'{r["fields"]}' + (f'\n{cfg["url"]}' if cfg.get("url") else "")
+        out.append((start, end, "report", r["title"], f'Chốt {end:%H:%M}, điền tab {cfg["sheet"]}\n{info}'))
         out.append((end - timedelta(minutes=cfg["last_call_minutes"]), end, "last", r["title"],
-                    f"💥 Quá {end:%H:%M} chưa điền là bị ghi Trống!\n{info}"))
+                    f"Quá {end:%H:%M} chưa điền là bị ghi Trống!\n{info}"))
     return sorted(out)
 
 

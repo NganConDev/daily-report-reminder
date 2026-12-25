@@ -1,6 +1,6 @@
 # Nhắc điền báo cáo hằng ngày
 
-Bắn thông báo trên desktop khi tới giờ điền báo cáo tab **OJT Batch5**.
+Hiện cửa sổ cảnh báo chữ lớn kèm thông báo desktop khi tới giờ điền báo cáo tab **OJT Batch5**.
 Dành cho Linux có systemd (làm trên Ubuntu 24.04, GNOME). Không chạy trên Windows/macOS.
 
 | Báo cáo | Nhắc điền | Nhắc lần cuối | Chốt |

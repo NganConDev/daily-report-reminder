@@ -10,7 +10,7 @@ UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 if [[ "${1:-}" == uninstall ]]; then
   systemctl --user disable --now "$NAME.timer" || true
   rm -f -- "$UNITS/$NAME.timer" "$UNITS/$NAME.service"
-  rm -f -- "$DEST"/{notify.py,config.json,config.json.bak,last.json,report.svg,deadline.svg}
+  rm -f -- "$DEST"/{notify.py,config.json,config.json.bak,last.json}
   rmdir -- "$DEST" 2>/dev/null || true
   systemctl --user daemon-reload
   echo 'Đã gỡ.'; exit 0
@@ -19,8 +19,9 @@ fi
 
 [[ -x /usr/bin/python3 ]] || { echo 'Thiếu python3: sudo apt install python3' >&2; exit 1; }
 command -v notify-send >/dev/null || { echo 'Thiếu notify-send: sudo apt install libnotify-bin' >&2; exit 1; }
+command -v zenity >/dev/null || echo 'Chưa có zenity nên chỉ hiện thông báo nhỏ. Muốn cửa sổ to: sudo apt install zenity' >&2
 mkdir -p "$DEST" "$UNITS"
-install -m 644 "$SRC"/{notify.py,report.svg,deadline.svg} "$DEST/"
+install -m 644 "$SRC"/notify.py "$DEST/"
 # Lịch chung của team nằm trong repo; bản đã sửa tay được giữ lại thành config.json.bak
 if [[ -e "$DEST/config.json" ]] && ! cmp -s "$SRC/config.json" "$DEST/config.json"; then
   cp -- "$DEST/config.json" "$DEST/config.json.bak"
