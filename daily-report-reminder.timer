@@ -1,0 +1,9 @@
+[Unit]
+Description=Kiem tra lich nhac bao cao moi phut
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,16 @@
+{
+  "sheet": "OJT Batch5",
+  "url": "",
+  "days": [1, 2, 3, 4, 5, 6],
+  "skip_dates": ["2027-01-01"],
+  "until": "2027-01-30",
+  "last_call_minutes": 5,
+  "reports": [
+    {"remind": "09:30", "deadline": "10:00", "title": "Báo cáo 9h30: kế hoạch hôm nay",
+     "fields": "9h30 · Kế hoạch hôm nay (nếu có: Blocker)"},
+    {"remind": "13:45", "deadline": "14:00", "title": "Báo cáo 14h: sáng đã làm, chiều sẽ làm",
+     "fields": "14h · Sáng đã làm, 14h · Chiều sẽ làm (nếu có: Blocker)"},
+    {"remind": "17:45", "deadline": "18:00", "title": "Báo cáo 18h: chiều đã làm",
+     "fields": "18h · Chiều đã làm"}
+  ]
+}

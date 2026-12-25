@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+"""Nhắc điền báo cáo hằng ngày theo config.json. --list: lịch hôm nay, --demo: bắn thử."""
+import json
+import shutil
+import subprocess
+import sys
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATE = HERE / "last.json"
+SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
+
+
+def show(kind, title, body, minutes):
+    head = {"report": "📝🌈 ĐIỀN BÁO CÁO!", "last": f"🚨📝 CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!"}[kind]
+    icon = HERE / ("deadline.svg" if kind == "last" else "report.svg")
+    subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày", "-i", str(icon),
+                    head, f"{title}\n{body}"], check=True)
+    sound = SOUNDS / ("alarm-clock-elapsed.oga" if kind == "last" else "complete.oga")
+    player = shutil.which("pw-play") or shutil.which("paplay")
+    if player and sound.exists():
+        try:
+            subprocess.run([player, str(sound)], timeout=8, stderr=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def alarms(cfg, day):
+    """[(giờ nhắc, hạn chót, loại, tiêu đề, nội dung)] của một ngày."""
+    if (day.isoweekday() not in cfg["days"] or day.isoformat() in cfg.get("skip_dates", [])
+            or (cfg.get("until") and day > date.fromisoformat(cfg["until"]))):
+        return []
+    out = []
+    for r in cfg["reports"]:
+        at = lambda k: datetime.combine(day, datetime.strptime(r[k], "%H:%M").time())
+        start, end = at("remind"), at("deadline")
+        info = f'✍️ {r["fields"]}' + (f'\n🔗 {cfg["url"]}' if cfg.get("url") else "")
+        out.append((start, end, "report", r["title"], f'⏳ Chốt {end:%H:%M}, điền tab {cfg["sheet"]}\n{info}'))
+        out.append((end - timedelta(minutes=cfg["last_call_minutes"]), end, "last", r["title"],
+                    f"💥 Quá {end:%H:%M} chưa điền là bị ghi Trống!\n{info}"))
+    return sorted(out)
+
+
+def due(items, last, now):
+    """Các lần nhắc đến giờ từ `last` tới `now`. Mở máy muộn vẫn được nhắc nếu chưa quá hạn, mỗi báo cáo một lần."""
+    found = {}
+    for a in items:
+        if last < a[0] <= now < a[1]:
+            found[a[1]] = a
+    return list(found.values())
+
+
+def minutes_left(end, now):
+    return max(1, round((end - now).total_seconds() / 60))
+
+
+def main():
+    cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+    now = datetime.now()
+    minutes = cfg["last_call_minutes"]
+    if "--demo" in sys.argv:
+        r = cfg["reports"][0]
+        for kind in ("report", "last"):
+            show(kind, r["title"], "Đây là bản xem thử", minutes)
+        return
+    today = alarms(cfg, now.date())
+    if "--list" in sys.argv:
+        for a in today:
+            print(f"{a[0]:%H:%M}  {'nhắc lần cuối' if a[2] == 'last' else 'nhắc điền    '}  {a[3]}")
+        if not today:
+            print("Hôm nay không có lịch nhắc.")
+        return
+    try:
+        last = datetime.fromisoformat(json.loads(STATE.read_text()))
+    except (OSError, ValueError, TypeError):
+        last = datetime.combine(now.date(), datetime.min.time())
+    STATE.write_text(json.dumps(now.isoformat()))
+    for _, end, kind, title, body in due(today, last, now):
+        show(kind, title, body, minutes_left(end, now))
+
+
+if __name__ == "__main__":
+    main()

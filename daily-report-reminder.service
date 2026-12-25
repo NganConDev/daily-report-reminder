@@ -1,0 +1,6 @@
+[Unit]
+Description=Nhac dien bao cao hang ngay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/daily-report-reminder/notify.py
