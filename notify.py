@@ -13,9 +13,10 @@ STATE = HERE / "last.json"
 SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
 
 
-def show(kind, title, body, minutes):
-    head = f"CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!" if kind == "last" else "ĐIỀN BÁO CÁO!"
-    # Bong bóng luôn nổi trên cùng; cửa sổ chữ lớn tự đóng khi tới giờ chốt.
+def show(title, body, minutes, seconds, last):
+    """`minutes`: còn bao lâu tới giờ chốt. `seconds`: cửa sổ tự đóng sau bao lâu."""
+    head = f"CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!"
+    # Bong bóng luôn nổi trên cùng; cửa sổ chữ lớn tự đóng khi tới lần nhắc sau hoặc giờ chốt.
     subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày", "-i", "dialog-warning",
                     head, f"{title}\n{body}"], check=True)
     if shutil.which("zenity"):
@@ -24,10 +25,10 @@ def show(kind, title, body, minutes):
                 f'<span size="16pt">{escape(body)}</span>')
         # Chạy tách rời để cửa sổ chưa bấm tắt không chặn lần nhắc sau.
         subprocess.Popen(["zenity", "--warning", "--title=Báo cáo hằng ngày", "--width=800", "--height=400",
-                          "--icon=dialog-warning", "--ok-label=Đã biết", f"--timeout={minutes * 60}",
+                          "--icon=dialog-warning", "--ok-label=Đã biết", f"--timeout={seconds}",
                           f"--text={text}"],
                          start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    sound = SOUNDS / ("alarm-clock-elapsed.oga" if kind == "last" else "complete.oga")
+    sound = SOUNDS / ("alarm-clock-elapsed.oga" if last else "complete.oga")
     player = shutil.which("pw-play") or shutil.which("paplay")
     if player and sound.exists():
         try:
@@ -37,47 +38,38 @@ def show(kind, title, body, minutes):
 
 
 def alarms(cfg, day):
-    """[(giờ nhắc, hạn chót, loại, tiêu đề, nội dung)] của một ngày."""
+    """[(giờ nhắc, lúc đóng cửa sổ, hạn chót, tiêu đề, nội dung)] của một ngày."""
     if (day.isoweekday() not in cfg["days"] or day.isoformat() in cfg.get("skip_dates", [])
             or (cfg.get("until") and day > date.fromisoformat(cfg["until"]))):
         return []
+    before = sorted(set(cfg["remind_before_minutes"]), reverse=True)
     out = []
     for r in cfg["reports"]:
-        at = lambda k: datetime.combine(day, datetime.strptime(r[k], "%H:%M").time())
-        start, end = at("remind"), at("deadline")
-        info = f'{r["fields"]}' + (f'\n{cfg["url"]}' if cfg.get("url") else "")
-        out.append((start, end, "report", r["title"], f'Chốt {end:%H:%M}, điền tab {cfg["sheet"]}\n{info}'))
-        out.append((end - timedelta(minutes=cfg["last_call_minutes"]), end, "last", r["title"],
-                    f"Quá {end:%H:%M} chưa điền là bị ghi Trống!\n{info}"))
+        end = datetime.combine(day, datetime.strptime(r["deadline"], "%H:%M").time())
+        body = (f'Quá {end:%H:%M} chưa điền là bị ghi Trống!\nĐiền tab {cfg["sheet"]}: {r["fields"]}'
+                + (f'\n{cfg["url"]}' if cfg.get("url") else ""))
+        times = [end - timedelta(minutes=m) for m in before]
+        for at, close in zip(times, times[1:] + [end]):
+            out.append((at, close, end, r["title"], body))
     return sorted(out)
 
 
 def due(items, last, now):
     """Các lần nhắc đến giờ từ `last` tới `now`. Mở máy muộn vẫn được nhắc nếu chưa quá hạn, mỗi báo cáo một lần."""
-    found = {}
-    for a in items:
-        if last < a[0] <= now < a[1]:
-            found[a[1]] = a
-    return list(found.values())
-
-
-def minutes_left(end, now):
-    return max(1, round((end - now).total_seconds() / 60))
+    return [a for a in items if last < a[0] and a[0] <= now < a[1]]
 
 
 def main():
     cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
     now = datetime.now()
-    minutes = cfg["last_call_minutes"]
     if "--demo" in sys.argv:
-        r = cfg["reports"][0]
-        for kind in ("report", "last"):
-            show(kind, r["title"], "Đây là bản xem thử", minutes)
+        title, first = cfg["reports"][0]["title"], max(cfg["remind_before_minutes"])
+        show(title, "Đây là bản xem thử", first, 60, last=False)
         return
     today = alarms(cfg, now.date())
     if "--list" in sys.argv:
-        for a in today:
-            print(f"{a[0]:%H:%M}  {'nhắc lần cuối' if a[2] == 'last' else 'nhắc điền    '}  {a[3]}")
+        for at, _, end, title, _ in today:
+            print(f"{at:%H:%M}  còn {(end - at).seconds // 60} phút  {title}")
         if not today:
             print("Hôm nay không có lịch nhắc.")
         return
@@ -86,8 +78,9 @@ def main():
     except (OSError, ValueError, TypeError):
         last = datetime.combine(now.date(), datetime.min.time())
     STATE.write_text(json.dumps(now.isoformat()))
-    for _, end, kind, title, body in due(today, last, now):
-        show(kind, title, body, minutes_left(end, now))
+    for _, close, end, title, body in due(today, last, now):
+        show(title, body, max(1, round((end - now).total_seconds() / 60)),
+             max(1, int((close - now).total_seconds())), last=close == end)
 
 
 if __name__ == "__main__":
