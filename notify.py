@@ -13,25 +13,11 @@ STATE = HERE / "last.json"
 SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
 
 
-def show(title, body, minutes, seconds, last):
-    """`minutes`: còn bao lâu tới giờ chốt. `seconds`: cửa sổ tự đóng sau bao lâu."""
-    head = f"CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!"
-    # Lần nhắc cuối màu đỏ.
-    icon = "dialog-error" if last else "dialog-warning"
-    head_color = ' foreground="#ffffff" background="#d00000"' if last else ""
-    title_color = ' foreground="#e01b24"' if last else ""
-    # Bong bóng luôn nổi trên cùng; cửa sổ chữ lớn tự đóng khi tới lần nhắc sau hoặc giờ chốt.
-    subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày", "-i", icon,
-                    head, f"{title}\n{body}"], check=True)
-    if shutil.which("zenity"):
-        text = (f'<span size="32pt" weight="bold"{head_color}> {escape(head)} </span>\n\n'
-                f'<span size="20pt" weight="bold"{title_color}>{escape(title)}</span>\n\n'
-                f'<span size="16pt">{escape(body)}</span>')
-        # Chạy tách rời để cửa sổ chưa bấm tắt không chặn lần nhắc sau.
-        subprocess.Popen(["zenity", "--warning", "--title=Báo cáo hằng ngày", "--width=800", "--height=400",
-                          f"--icon={icon}", "--ok-label=Đã biết", f"--timeout={seconds}",
-                          f"--text={text}"],
-                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def show(title, body, minutes, last):
+    """`minutes`: còn bao lâu tới giờ chốt. `last`: lần nhắc cuối, dùng icon đỏ và âm báo thức."""
+    subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày",
+                    "-i", "dialog-error" if last else "dialog-warning",
+                    f"CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!", escape(f"{title}\n{body}")], check=True)
     sound = SOUNDS / ("alarm-clock-elapsed.oga" if last else "complete.oga")
     player = shutil.which("pw-play") or shutil.which("paplay")
     if player and sound.exists():
@@ -42,7 +28,7 @@ def show(title, body, minutes, seconds, last):
 
 
 def alarms(cfg, day):
-    """[(giờ nhắc, lúc đóng cửa sổ, hạn chót, tiêu đề, nội dung)] của một ngày."""
+    """[(giờ nhắc, hết lượt nhắc, hạn chót, tiêu đề, nội dung)] của một ngày."""
     if (day.isoweekday() not in cfg["days"] or day.isoformat() in cfg.get("skip_dates", [])
             or (cfg.get("until") and day > date.fromisoformat(cfg["until"]))):
         return []
@@ -69,7 +55,7 @@ def main():
     if "--demo" in sys.argv:
         before = sorted(set(cfg["remind_before_minutes"]), reverse=True)
         for m in before:
-            show(cfg["reports"][0]["title"], "Đây là bản xem thử", m, 60, last=m == before[-1])
+            show(cfg["reports"][0]["title"], "Đây là bản xem thử", m, last=m == before[-1])
         return
     today = alarms(cfg, now.date())
     if "--list" in sys.argv:
@@ -84,8 +70,7 @@ def main():
         last = datetime.combine(now.date(), datetime.min.time())
     STATE.write_text(json.dumps(now.isoformat()))
     for _, close, end, title, body in due(today, last, now):
-        show(title, body, max(1, round((end - now).total_seconds() / 60)),
-             max(1, int((close - now).total_seconds())), last=close == end)
+        show(title, body, max(1, round((end - now).total_seconds() / 60)), last=close == end)
 
 
 if __name__ == "__main__":

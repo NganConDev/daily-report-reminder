@@ -19,7 +19,6 @@ fi
 
 [[ -x /usr/bin/python3 ]] || { echo 'Thiếu python3: sudo apt install python3' >&2; exit 1; }
 command -v notify-send >/dev/null || { echo 'Thiếu notify-send: sudo apt install libnotify-bin' >&2; exit 1; }
-command -v zenity >/dev/null || echo 'Chưa có zenity nên chỉ hiện thông báo nhỏ. Muốn cửa sổ to: sudo apt install zenity' >&2
 mkdir -p "$DEST" "$UNITS"
 install -m 644 "$SRC"/notify.py "$DEST/"
 # Lịch chung của team nằm trong repo; bản đã sửa tay được giữ lại thành config.json.bak
