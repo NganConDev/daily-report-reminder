@@ -16,16 +16,20 @@ SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")
 def show(title, body, minutes, seconds, last):
     """`minutes`: còn bao lâu tới giờ chốt. `seconds`: cửa sổ tự đóng sau bao lâu."""
     head = f"CÒN {minutes} PHÚT ĐIỀN BÁO CÁO!"
+    # Lần nhắc cuối màu đỏ.
+    icon = "dialog-error" if last else "dialog-warning"
+    head_color = ' foreground="#ffffff" background="#d00000"' if last else ""
+    title_color = ' foreground="#e01b24"' if last else ""
     # Bong bóng luôn nổi trên cùng; cửa sổ chữ lớn tự đóng khi tới lần nhắc sau hoặc giờ chốt.
-    subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày", "-i", "dialog-warning",
+    subprocess.run(["notify-send", "-u", "critical", "-a", "Báo cáo hằng ngày", "-i", icon,
                     head, f"{title}\n{body}"], check=True)
     if shutil.which("zenity"):
-        text = (f'<span size="32pt" weight="bold">{escape(head)}</span>\n\n'
-                f'<span size="20pt" weight="bold">{escape(title)}</span>\n\n'
+        text = (f'<span size="32pt" weight="bold"{head_color}> {escape(head)} </span>\n\n'
+                f'<span size="20pt" weight="bold"{title_color}>{escape(title)}</span>\n\n'
                 f'<span size="16pt">{escape(body)}</span>')
         # Chạy tách rời để cửa sổ chưa bấm tắt không chặn lần nhắc sau.
         subprocess.Popen(["zenity", "--warning", "--title=Báo cáo hằng ngày", "--width=800", "--height=400",
-                          "--icon=dialog-warning", "--ok-label=Đã biết", f"--timeout={seconds}",
+                          f"--icon={icon}", "--ok-label=Đã biết", f"--timeout={seconds}",
                           f"--text={text}"],
                          start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     sound = SOUNDS / ("alarm-clock-elapsed.oga" if last else "complete.oga")
@@ -63,8 +67,9 @@ def main():
     cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
     now = datetime.now()
     if "--demo" in sys.argv:
-        title, first = cfg["reports"][0]["title"], max(cfg["remind_before_minutes"])
-        show(title, "Đây là bản xem thử", first, 60, last=False)
+        before = sorted(set(cfg["remind_before_minutes"]), reverse=True)
+        for m in before:
+            show(cfg["reports"][0]["title"], "Đây là bản xem thử", m, 60, last=m == before[-1])
         return
     today = alarms(cfg, now.date())
     if "--list" in sys.argv:

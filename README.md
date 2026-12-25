@@ -9,6 +9,7 @@ Dành cho Linux có systemd (làm trên Ubuntu 24.04, GNOME). Không chạy trê
 | 14h: sáng đã làm, chiều sẽ làm | 13:50 | 13:55 | 14:00 |
 | 18h: chiều đã làm | 17:50 | 17:55 | 18:00 |
 
+Lần nhắc còn 5 phút hiện màu đỏ.
 Thứ 2 đến thứ 7, nghỉ 01/01/2027, hết ngày 30/01/2027 thì tự ngừng nhắc.
 Mở máy muộn mà chưa quá giờ chốt thì vẫn được nhắc. Công cụ chỉ nhắc, không tự điền
 và không biết bạn đã điền hay chưa.
